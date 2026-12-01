@@ -1,4 +1,4 @@
-import { Cube, FACES } from '/root/work/rubiks/repo/cube.mjs';
+import { Cube, FACES } from './cube.mjs';
 
 const f = (face, n) => 9 * FACES.indexOf(face) + n - 1;
 const CORNER_FACELET = [
