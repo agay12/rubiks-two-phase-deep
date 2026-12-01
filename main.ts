@@ -1,14 +1,57 @@
-// A valid entry that solves nothing: an empty move string for every cube, in the stated format and worth no points.
-// The cube's notation (the facelet string of cube.txt and the 18 moves) is generator/subject/cube.mjs's header in the
-// kit, and the checker replays your moves with that file. Local run on the practice set:
-//   mkdir -p out && MAKEFUN_INPUT_DIR=practice/input MAKEFUN_OUTPUT_DIR=out node starter/main.ts
+// Entry for rubiks-cube-solver-01: Herbert Kociemba's two-phase algorithm on the kit's cubejs-derived engine (see
+// NOTICE), driven much deeper than the house baseline's one first-solution view: for every instance it searches the
+// cube and its inverse with a node budget, each search iterating deeper toward the shortest solution it can prove
+// inside that budget, and the shorter of the two (inverted back) is the answer. All budgeting is by search nodes,
+// never the clock, so two runs answer identically byte for byte.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Cube, moveName } from './cube.mjs';
+import { initTables, solve } from './twophase.mjs';
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Deterministic budget: search nodes per solve call, chosen so the whole set fits well inside the 60 s wall.
+const NODES = 2_600_000;
+// A solution this short ends the instance's budget early: still deterministic (it turns on search results only).
+const GOOD_ENOUGH = 16;
+
+/** The inverse of a move list: reversed order, quarter turns flipped. */
+const invert = (mv) => mv.slice().reverse().map((m) => (m % 3 === 1 ? m : m % 3 === 0 ? m + 2 : m - 2));
+
+initTables();
+
 for (const id of readdirSync(I).sort()) {
-  readFileSync(join(I, id, 'cube.txt'), 'utf8');
+  const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
+  if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
+  // The inverse cube c^-1 as a cubie state: a solution of it inverts to a solution of c.
+  const ic = new Cube();
+  for (let i = 0; i < 8; i++) {
+    ic.cp[cube.cp[i]] = i;
+    ic.co[cube.cp[i]] = (3 - cube.co[i]) % 3;
+  }
+  for (let i = 0; i < 12; i++) {
+    ic.ep[cube.ep[i]] = i;
+    ic.eo[cube.ep[i]] = cube.eo[i];
+  }
+
+  let best = null;
+  let bestLen = 99;
+  const consider = (moves, flip) => {
+    const mv = flip ? invert(moves) : moves;
+    if (mv !== null && mv.length < bestLen) {
+      best = mv;
+      bestLen = mv.length;
+    }
+  };
+
+  const fwd = solve(cube, { maxLength: 21, nodes: NODES, first: false });
+  if (fwd.moves !== null) consider(fwd.moves, false);
+  if (bestLen > GOOD_ENOUGH) {
+    const inv = solve(ic, { maxLength: 21, nodes: NODES, first: false });
+    if (inv.moves !== null) consider(inv.moves, true);
+  }
+
   mkdirSync(join(O, id), { recursive: true });
-  writeFileSync(join(O, id, 'solution.txt'), '\n');
+  writeFileSync(join(O, id, 'solution.txt'), best !== null ? best.map(moveName).join(' ') + '\n' : '\n');
 }
