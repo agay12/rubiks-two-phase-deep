@@ -57,7 +57,7 @@ for (const id of readdirSync(I).sort()) {
 
   mkdirSync(join(O, id), { recursive: true });
   // Safety: the answer must really solve the cube; replay it before writing anything else.
-  const replay = new Cube().apply(best);
+  const replay = cube.clone().apply(best);
   if (!replay.isSolved()) throw new Error(`${id}: the chosen move list does not solve the cube`);
   writeFileSync(join(O, id, 'solution.txt'), best.map(moveName).join(' ') + '\n');
 }
