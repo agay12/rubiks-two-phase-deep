@@ -14,7 +14,7 @@ const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // Deterministic budget: search nodes per view (chosen so the whole set fits well inside the 60 s wall).
-const NODES = 500_000;
+const NODES = 400_000;
 // A solution at or under this length ends the instance's search early (deterministic: it turns on results only).
 const GOOD_ENOUGH = 16;
 
